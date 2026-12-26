@@ -1,19 +1,17 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>BFHitEffects UI</title>
     
-    <!-- Include stylesheet -->
+    <!-- 引入样式表 -->
     <link rel="stylesheet" href="./hithead.css">
     
     <!-- ====================================================================
-          Fallback functions: prevent Lua from calling before JS is fully loaded,
-          which would cause errors.
-          Note: GameFace parses HTML in a streaming fashion, so ExecuteJS from Lua
-          may be injected before the main script is ready.
-          We define empty stubs here; they will be overwritten once hithead.js loads.
+          兜底函数：防止 Lua 在 JS 加载完之前就调用，导致报错
+         说明：GameFace 解析 HTML 是流式的，Lua 的 ExecuteJS 可能在 JS 脚本
+         未就绪时注入。这里先定义空函数，等下面的 hithead.js 加载完后再覆盖。
          ==================================================================== -->
     <script>
         window.BFHitEffects_AddKill = window.BFHitEffects_AddKill || function() {};
@@ -22,7 +20,7 @@
     </script>
 </head>
 <body>
-    <!-- Include core logic script (using type="module" to support ES6 module imports) -->
+    <!-- 引入核心逻辑脚本 (使用 type="module" 支持 ES6 模块导入) -->
     <script type="module" src="./hithead.js"></script>
 </body>
 </html>

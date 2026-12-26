@@ -1,80 +1,100 @@
 export default {
     // ==============================================================================
-    //  1. Asset paths (hardcoded to fit the .vuic packaging mechanism)
+    //  1. 资源路径 (硬编码，适配 .vuic 打包机制)
     // ==============================================================================
-    //  For community players:
-    //  If you want to replace an icon, place your new image under ui/assets/images/
-    //  and change the file name below.
-    //  Paths must use relative paths like "./assets/...", never absolute paths starting with "/"!
+    //  社区玩家请注意：
+    // 如果你想替换图标，请把新图片放在 ui/assets/images/ 下，并修改下方的文件名。
+    // 路径必须使用 "./assets/..." 这种相对路径，绝对不能使用 "/" 开头的绝对路径！
 
-    // ----- Image paths (modifiable) -----
-    // Place new images in ui/assets/images/, then update the corresponding file name below
-    imgHeadshot: "./assets/images/headshot2.png",       // Headshot icon
-    imgNormal: "./assets/images/headshot.png",          // Normal kill icon
-    imgKnife: "./assets/images/knife.png",              // Knife kill icon
-    imgDefib: "./assets/images/defib.png",              // Defibrillator icon
-    imgMedkit: "./assets/images/medkit.png",            // Medkit icon
-    imgRepair: "./assets/images/repair.png",            // Repair tool icon
-    imgExplosive: "./assets/images/explosive.png",      // Explosive kill icon
-    imgRoadkill: "./assets/images/roadkill.png",        // Roadkill icon
-    imgVehicleDestroy: "./assets/images/vehicle_destroy.png", // Vehicle destroyed icon
-
-    // ----- Sound folder paths (modifiable) -----
-    // Place sound files in ui/assets/sounds/ under the corresponding subfolder
-    soundHeadshotFolder: "./assets/sounds/headshot/",   // Headshot sound pool
-    soundNormalFolder: "./assets/sounds/normal/",       // Normal kill sound pool
-    soundSpecialFolder: "./assets/sounds/special/",     // Special kill sound pool (knife/defib etc.)
-    soundExplosiveFolder: "./assets/sounds/explosive/", // Explosive / vehicle destruction sound pool
-    soundHitFolder: "./assets/sounds/hit/",             // Hit feedback sound pool (hit impact)
-
-    // ==============================================================================
-    //  2. Animation & visual parameters (purely front-end, control the “feel” of the effects)
-    // ==============================================================================
-    //  Warning: these parameters directly affect the visual appearance and feel of the effects.
-    //  It is recommended to tweak them in steps of 0.1 or 50 at a time.
-    popInScalePeak: 1.5,                    // [Scale peak] 1.5 = scale up to 150%, then back to 100%
-    popInDurationMs: 700,                   // [Scale duration] in milliseconds, 700 = 0.7s
-
-    rippleEnabled: true,                    // [Ripple] Enable headshot water ripple effect (true=on)
-    rippleStartRatio: 0.5,                  // [Ripple] Trigger timing (0.5 = start when scaling animation is 50% complete)
-    rippleDurationMs: 800,                  // [Ripple] Total ripple duration (ms)
-    rippleStartRadiusPercent: 2,            // [Ripple] Starting radius as a percentage of screen width (2% = tiny dot)
-    rippleEndRadiusPercent: 15,             // [Ripple] Final radius as a percentage of screen width (15% of screen width)
-    rippleBorderWidth: 6,                   // [Ripple] Ring border thickness (pixels)
-    rippleColor: "rgba(144, 242, 255, 1)",  // [Ripple] Ring color (supports rgba)
-    rippleGlow: true,                       // [Ripple] Add outer glow effect
-    rippleOffsetX: 0,                       // [Ripple] Horizontal offset (pixels, positive = right, negative = left)
-    rippleOffsetY: 0,                       // [Ripple] Vertical offset (pixels, positive = down, negative = up)
+    // ----- 图片路径（可修改） -----
+    // 将新图片放入 ui/assets/images/ 后，修改下方对应的文件名即可
+    iconHeadshot: "./assets/images/icon_headshot.png",       // 爆头图标
+    iconKill: "./assets/images/icon_kill.png",             // 普通击杀图标
+    iconKnife: "./assets/images/icon_kill_melee.png",          // 刀杀图标
+    iconDefib: "./assets/images/icon_kill.png",              // 除颤器图标
+    iconMedkit: "./assets/images/icon_kill.png",            // 医疗箱图标
+    iconRepair: "./assets/images/icon_kill.png",            // 维修工具图标
+    iconExplosive: "./assets/images/icon_explosive.png",      // 爆炸击杀图标
+    iconRoadkill: "./assets/images/icon_roadkill.png",        // 载具碾压图标
+    iconVehicleDestroy: "./assets/images/icon_vdest.png", // 毁灭载具图标
+    markerHitCommon: "./assets/images/marker_hit_common_1.png", // 普通击中
+    markerHitHead: "./assets/images/marker_hit_head_alt.png", // 爆头击中
+    markerKillCommon: "./assets/images/marker_kill_common.png", // 普通击杀
+    markerKillCommon_Disabled: "./assets/images/marker_kill_common_disabled.png", // 普通击杀_瘫痪
+    markerKillHead: "./assets/images/marker_kill_head.png", // 爆头击杀
+    markerKillHead_Disabled: "./assets/images/marker_kill_head_disabled.png", // 爆头击杀_瘫痪
+    markerVHitCommon: "./assets/images/marker_vhit_common.png", // 普通载具命中
+    markerVHitCommon_Alt: "./assets/images/marker_vhit_common_alt.png", // 普通载具命中_重击
+    markerVHitCommon_Disabled: "./assets/images/marker_vhit_common_disabled.png", // 普通载具命中_瘫痪
+    markerVHitCommon_Alt_Disabled: "./assets/images/marker_vhit_common_alt_disabled.png", // 普通载具命中_重击_瘫痪
+    markerVHitCrit: "./assets/images/marker_vhit_crit.png", // 载具穿透命中
+    markerVHitCrit_Alt: "./assets/images/marker_vhit_crit_alt.png", // 载具穿透命中_重击
+    markerVHitCrit_Disabled: "./assets/images/marker_vhit_crit_disabled.png", // 载具穿透命中_瘫痪
+    markerVHitCrit_Alt_Disabled: "./assets/images/marker_vhit_crit_alt_disabled.png", // 载具穿透命中_重击_瘫痪
+    markerVDestCommon: "./assets/images/marker_vdest_common.png", // 普通载具摧毁
+    markerVDestCommon_Alt: "./assets/images/marker_vdest_common_alt.png", // 重击载具摧毁
+    markerVDestCrit: "./assets/images/marker_vdest_crit.png", // 同批次发生步兵击杀与载具摧毁
+    markerVDestCrit_Alt: "./assets/images/marker_vdest_crit_alt.png", // 重击且同批次发生步兵击杀与载具摧毁
+    markerEHitCommon: "./assets/images/marker_vhit_common.png", // 装备命中
+    markerEDestCommon: "./assets/images/marker_vdest_common.png", // 装备摧毁
 
     // ==============================================================================
-    //  3. Scale & queue control
+    //  2. 动画与视觉参数 (纯前端控制，决定特效的“手感”)
     // ==============================================================================
-    defaultAspectRatio: "original",         // [Default aspect ratio] options: "16:9", "4:3", "original"
-    originalAspectRatio: 1.0,               // [Custom aspect ratio] used when defaultAspectRatio is "original"
+    //  警告：以下参数直接影响特效的视觉效果和手感，建议微调时以 0.1 或 50 为单位变动
+    killBlockSizeRatio: 0.58,                 // [淡入方块尺寸比例] 相对击杀图标计算尺寸
+    killParticleAreaSizeRatio: 0.64,          // [淡出粒子区域比例] 相对击杀图标计算尺寸
 
-    verticalPositionRatio: 0.26,            // [Vertical position] killfeed distance from bottom of screen (0.26 = 26% height)
-    maxFeedItems: 6,                        // [Max items] maximum number of icons displayed simultaneously
-    gapBetweenItems: 8,                     // [Gap] spacing between adjacent icons (pixels)
-    lifetimeMs: 3000,                       // [Lifetime] time each icon stays on screen (milliseconds)
-
-    textHeightRatio: 0.04,                  // [Text height ratio] base text height as proportion of screen (no need to change)
-    textWidthEstimateRatio: 0.6,            // [Text width estimate] used for queue centering (no need to change)
+    // 爆头水波纹配置
+    rippleEnabled: true,                    // [水波纹] 是否启用爆头水波纹 (true=开启)
+    rippleStartRatio: 0.5,                  // [兼容保留] 当前触发时机由 squareFadeInMs + squareStyleChangeMs 决定
+    rippleDurationMs: 600,                  // [水波纹] 扩散总时长 (毫秒)
+    rippleStartRadiusPercent: 1.5,            // [水波纹] 起始半径百分比 (2% = 开始于屏幕宽度的2%)
+    rippleEndRadiusPercent: 7.5,             // [水波纹] 最终半径百分比 (10% = 扩散到屏幕宽度的10%)
+    rippleBorderWidth: 3,                   // [水波纹] 圆环边框粗细 (像素)
+    rippleColor: "rgba(255, 198, 102, 0.95)",  // [水波纹] 圆环颜色 (支持 rgba)
+    rippleGlowColor: "rgba(255, 145, 40, 0.95)", // [水波纹] 外发光颜色 (支持 rgba)
+    rippleGlow: true,                       // [水波纹] 是否添加外发光效果
+    rippleOffsetX: 0,                       // [兼容保留] 当前水波纹中心固定对齐图标中心，此偏移不生效
+    rippleOffsetY: 0,                       // [兼容保留] 当前水波纹中心固定对齐图标中心，此偏移不生效
 
     // ==============================================================================
-    //  4. Fallback business config (actually overwritten instantly by Lua, players need not modify here)
+    //  3. 比例与队列控制
     // ==============================================================================
-    //  Warning: the following config only serves as a placeholder when JS first starts
-    //  before Lua has synced, to prevent JS errors.
-    //  For actual customisation of size, color, text, etc., please use the in‑game settings
-    //  menu or modify config.lua!
+    IconVerPos: 0.185,                      // [垂直位置] 击杀图标基础位置比例；游戏内 px 偏移叠加在此基础上
+    IconIntervalMs: 100,                    // 击杀图标队列显示间隔（毫秒）
+    IconVerOffsetPx: 0,                     // [垂直位置偏移] 游戏内设置的像素增量
+    maxFeedItems: 10,                        // [最大数量] 屏幕上同时显示的最大图标数量
+    DefalutIconGap: - window.innerHeight * 0.032,                     // [间距] 相邻图标之间的间距 (像素)，负数越小距离越远
+    IconGapAdjustPx: 0,                     // [间距调整] 游戏内设置的像素增量
+    lifetimeMs: 3000,                       // [存活时间] 每个图标在屏幕上停留的时间 (毫秒)
+
+    textHeightRatio: 0.04,                  // [文字高度比例] 文字基础高度占屏幕比例 (无需修改)
+    textWidthEstimateRatio: 0.6,            // [文字宽度估算] 用于队列居中计算 (无需修改)
+
+    // ==============================================================================
+    //  4. 兜底业务配置 (实际运行时会被 Lua 瞬间覆盖，玩家无需修改此处)
+    // ==============================================================================
+    //  警告：以下配置仅作为 JS 刚启动、Lua 还没同步时的“占位符”，防止 JS 报错。
+    //  玩家实际修改大小、颜色、文字等，请在游戏内设置菜单或修改 config.lua！
     soundEnabled: true,
+    killIconsEnabled: true,
     textGlobalScale: 1.0,
     iconGlobalScale: 1.0,
     tags: {},
     sounds: {
-        headshot: { folder: "./assets/sounds/headshot/", count: 2 },
-        normal: { folder: "./assets/sounds/normal/", count: 2 },
-        special: { folder: "./assets/sounds/special/", count: 2 },
-        explosive: { folder: "./assets/sounds/explosive/", count: 2 }
+        kill_head: { folder: "kill_head", count: 3 },
+        kill_common: { folder: "kill_common", count: 3 },
+        kill_special: { folder: "kill_special", count: 1 },
+        kill_explosive: { folder: "kill_explosive", count: 1 },
+        hit_common: { folder: "hit_common", count: 1 },
+        hit_head: { folder: "hit_head", count: 1 },
+        vhit_common: { folder: "vhit_common", count: 2 },
+        vhit_alt: { folder: "vhit_alt", count: 10 },
+        vhit_crit: { folder: "vhit_crit", count: 3 },
+        vdest_common: { folder: "vdest_common", count: 1 },
+        vdest_crit: { folder: "vdest_crit", count: 1 },
+        ehit_common: { folder: "ehit_common", count: 1 },
+        edest_common: { folder: "edest_common", count: 1 }
     }
 };

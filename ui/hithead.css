@@ -1,96 +1,325 @@
 /* ==============================================================================
-   🎯 Font settings
+   🎯 字体设置区
    ============================================================================== */
-/* Players can modify: if you want to change the font, place your .ttf/.otf file
-   in ui/assets/fonts/, then update the font name and path below. */
+/* 玩家可修改：如果你想替换字体，请将新的 .ttf/.otf 字体文件放入
+   ui/assets/fonts/ 目录，然后修改下方的字体名称和路径。 */
 @font-face {
-    font-family: "AlibabaPuHuiTi-3-115-Black";
-    src: url("./assets/fonts/AlibabaPuHuiTi-3-115-Black.otf") format("truetype");
+    font-family: "Purista_Semibold";
+    src: url("./assets/fonts/Purista_Semibold.ttf") format("truetype");
+    font-weight: normal;
+    font-style: normal;
+}
+
+@font-face {
+    font-family: "Purista_Medium";
+    src: url("./assets/fonts/Purista_Medium.ttf") format("truetype");
     font-weight: normal;
     font-style: normal;
 }
 
 /* ==============================================================================
-   🎯 Base reset & killfeed container
+   🎯 基础重置与击杀图标容器
    ============================================================================== */
-/* Reset browser defaults to ensure full-screen UI without blocking game interactions */
+/* 重置浏览器默认样式，确保 UI 全屏覆盖且不阻挡游戏操作 */
 html, body {
     width: 100%; height: 100%; padding: 0; margin: 0;
-    overflow: hidden; pointer-events: none;  /* pointer-events: none lets mouse clicks pass through the UI */
+    overflow: hidden; pointer-events: none;  /* pointer-events: none 让鼠标点击穿透 UI */
 }
 
-/* Killfeed list container: fixed at the bottom centre of the screen
-   Width is 0, centering is achieved via left: 50% and child left offsets */
+/* 击杀图标列表容器：固定在屏幕底部居中位置
+   宽度为 0，通过 left: 50% 和子元素的 left 偏移实现居中 */
 #bf5-killfeed-container {
     position: fixed; left: 50%; width: 0; height: 0;
     pointer-events: none; z-index: 9999;
 }
 
-/* Single killfeed item: absolutely positioned, stacked from bottom upward */
+/* 单个击杀图标条目：绝对定位，从底部向上排列 */
 .bf5-kill-item {
     position: absolute; bottom: 0;
-    /* Smooth position transition when new items are added and old ones move left */
-    transition: left 0.3s cubic-bezier(0.25, 0.1, 0.25, 1);
+    /* 平滑的位置过渡动画，当新图标加入时旧图标平滑左移 */
+    transition: left 0.1s cubic-bezier(0.25, 0.1, 0.25, 1);
 }
 
-/* Icon itself: positioned at the bottom-left of the item, scale origin at its centre */
+/* 图标本身：位于条目左下角，以中心为缩放原点 */
 .bf5-icon {
     position: absolute; left: 0; bottom: 0;
     pointer-events: none; transform-origin: center center;
 }
 
-/* Text‑icon mode: uses custom font, bold, no wrapping */
+/* 文字图标模式：使用自定义字体，粗体，不换行 */
 .bf5-text-icon {
-    font-family: "AlibabaPuHuiTi-3-115-Black", Arial, sans-serif;
+    font-family: "Purista_Semibold", Arial, sans-serif;
     font-weight: bold; text-align: center; white-space: nowrap;
     pointer-events: none;
 }
 
-/* Headshot ripple effect: hollow circular ring expanding outward from the centre */
+/* 爆头水波纹特效：圆形空心环，从中心向外扩散 */
 .bf5-ripple-ring {
     position: absolute; border-radius: 50%; background-color: transparent;
     box-sizing: border-box; pointer-events: none; border-style: solid;
 }
 
-/* Audio player: hidden video element, only used to play sounds */
+/* 音效播放器：隐藏的 video 元素，仅用于播放音频 */
 video { opacity: 0; height: 1px; width: 1px; pointer-events: none; }
 
 /* ==============================================================================
-   🌟 Hit Feedback - "long grain" custom style
+   🌟 命中反馈 (Hit Feedback) - 图片素材模式
    ============================================================================== */
-/* Centre container: fixed at the screen centre, holds 4 grains
-   All sizes, colours and animations are dynamically controlled by JS.
-   Here we only define positioning and layering. */
+/* 中心容器：固定在屏幕正中心，尺寸与动画由 JS 动态注入 */
 .bf-hitfeedback-container {
     position: fixed;
     left: 50%;
     top: 50%;
     pointer-events: none;
     z-index: 10000;
-    /* transform is injected dynamically by JS for scaling and fade in/out */
+    transform-origin: center center;
 }
 
-/* Long grain (capsule) base style: width, height, border-radius, colour and rotation
-   are all injected dynamically by JS. Players do not need to modify this.
-   All visual effects are controlled by JS. */
-.bf-hitfeedback-grain {
+/* 单腿素材：围绕容器中心旋转拼接为完整叉号 */
+.bf-hitfeedback-arm {
     position: absolute;
-    left: 50%;
-    top: 50%;
-    /* width, height, border-radius, colour and specific transforms are all injected by JS */
+    display: block;
+    user-select: none;
     pointer-events: none;
+    transform-origin: center center;
 }
 
 /* ==============================================================================
-   🌟 Damage Numbers style
+   🌟 伤害数字 (Damage Numbers) 样式
    ============================================================================== */
-/* Damage number: fixed on screen, position calculated by JS
-   Colour, size, font, shadow are injected dynamically. Only basic properties are defined here. */
+/* 伤害数字：固定在屏幕上，由 JS 计算具体位置
+   颜色、大小、字体、阴影均由 JS 动态注入，此处仅定义基础属性 */
 .bf-damagenumber {
     position: fixed;
     pointer-events: none;
     z-index: 10001;
     font-weight: bold;
     white-space: nowrap;
-    /* colour, size, shadow, coordinates are all injected by JS */
+    /* 颜色、大小、阴影、坐标均由 JS 动态注入 */
+}
+
+.bf-damagenumber-row {
+    position: relative;
+}
+
+.bf-damagenumber-row.bf-damage-icons-disabled .bf-damage-icon-container,
+.bf-damagenumber-row.bf-damage-icons-disabled .bf-vehicle-damage-icon,
+.bf-damagenumber-row.bf-damage-icons-disabled .bf-soldier-damage-icon {
+    display: none !important;
+}
+
+@keyframes bf-damage-number-row-fade-in {
+    0% {
+        opacity: 0;
+        /* animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); */
+        animation-timing-function: linear;
+    }
+    70% {
+        opacity: 0.1;
+        animation-timing-function: linear;
+    }
+    90% {
+        opacity: 0.5;
+        animation-timing-function: linear;
+    }
+    100% {
+        opacity: 0.99;
+    }
+}
+
+.bf-damage-health {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    right: auto;
+    display: flex;
+    width: 100px;
+    flex: 0 0 100px;
+    align-items: center;
+    overflow: visible;
+    margin-left: -10px;
+    transform: translate(-100%, -50%);
+}
+
+.bf-vehicle-damage-icon,
+.bf-soldier-damage-icon {
+    z-index: 10;
+}
+
+/* Subtle two-layer glow following the transparent silhouette of vehicle icons. */
+.bf-vehicle-damage-icon {    
+    /* filter: drop-shadow(0 0 4px #00497b); */
+    filter: drop-shadow(0 0 2px #686868);
+}
+
+.bf-soldier-damage-icon {
+    filter: drop-shadow(0 0 2px #686868);
+}
+
+/* 血量条轨道与填充层：剩余生命和受击刻度叠放在同一条轨道内。 */
+.bf-damage-health-track {
+    position: relative;
+    width: 100%;
+    height: 9px;
+    overflow: visible;
+    background: rgba(32, 32, 32, 0.5);
+    border: 0.5px solid rgba(205, 210, 220, 0.5);
+    box-sizing: border-box;
+    box-shadow: 0 0px 0.5px rgba(128, 128, 128, 0.5);
+}
+
+/* Vehicle track style copy; edit independently from the soldier track above. */
+.bf-damage-health.bf-vehicle-damage-health .bf-damage-health-track {
+    /* background: repeating-linear-gradient(
+    90deg,
+    rgba(48, 48, 48, 0.5) 0px,
+    rgba(48, 48, 48, 0.5) 2px,
+    rgba(32, 32, 32, 0.5) 2px,
+    rgba(32, 32, 32, 0.5) 10px
+    ); */
+    background: rgba(32, 32, 32, 0.5);
+    border: 0.5px solid rgba(205, 210, 220, 0.5);
+    box-shadow: 0 0px 0.5px rgba(128, 128, 128, 0.5);
+}
+
+/* Soldier and vehicle bars share this under-fill health-ratio overlay. */
+.bf-damage-health-track .bf-health-ratio-overlay {
+    position: absolute;
+    display: block;
+    top: 0.5px;
+    right: 0.5px;
+    bottom: 0.5px;
+    left: 0.5px;
+    z-index: 0;
+    background-color: #802f14;
+    opacity: 0;
+    border: 0;
+    box-sizing: border-box;
+    pointer-events: none;
+}
+
+.bf-damage-health-fill {
+    position: absolute;
+    display: block;
+    top: 1px;
+    right: 1px;
+    bottom: 1px;
+    left: 1px;
+    overflow: visible;
+}
+
+.bf-damage-health-remaining,
+.bf-damage-health-lost {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    display: block;
+}
+
+.bf-damage-health-remaining {
+    left: 0;
+    z-index: 1;
+    background-color: #99611d;
+    background-image: repeating-linear-gradient(
+        90deg,
+        #99611d 0px,
+        #99611d 2px,
+        #ffc666 2px,
+        #ffc666 4px
+    );
+    /* background-image: repeating-linear-gradient(
+        90deg,
+        #ed252d 0,
+        #ed252d 3px,
+        #a70f18 3px,
+        #a70f18 5px
+    ); */
+}
+
+/* Vehicle remaining-health style copy; edit independently from the soldier rule above. */
+.bf-damage-health.bf-vehicle-damage-health .bf-damage-health-remaining {
+    background-color: #99611d;
+    background-image: repeating-linear-gradient(
+        90deg,
+        #99611d 0px,
+        #99611d 2px,
+        #ffc666 2px,
+        #ffc666 10px
+    );
+}
+
+/* 载具瘫痪血条样式 */
+.bf-damage-health.bf-vehicle-damage-health .bf-damage-health-remaining.bf-health-disabled-state {
+    background-color: #661d1d;
+    background-image: repeating-linear-gradient(
+        90deg,
+        #661d1d 0px,
+        #661d1d 2px,
+        #fee261 2px,
+        #fee261 10px
+    );
+
+} 
+
+/* disabled bar color fc9069 a33517*/
+
+/* 普通命中士兵掉血样式 */
+.bf-damage-health-lost {
+    z-index: 1;
+    background: rgba(245, 245, 245, 0.7);
+    box-shadow: 0 0 5px rgba(245, 245, 245, 0.7);
+}
+
+/* 普通命中载具掉血样式 */
+.bf-damage-health.bf-vehicle-damage-health .bf-damage-health-lost {
+    background: rgba(245, 245, 245, 0.7);
+    box-shadow: 0 0 5px rgba(245, 245, 245, 0.7);
+}
+
+/* 普通命中士兵刻度样式 */
+.bf-damage-health-marker {
+    position: absolute;
+    z-index: 5;
+    top: 50%;
+    width: 2px;
+    height: 9px;
+    background: rgba(245, 245, 245, 0.98);
+    border: 1px solid rgba(245, 245, 245, 0.8);
+    box-sizing: border-box;
+    box-shadow: none;
+    transform: translate(-50%, -50%) scaleY(1);
+    pointer-events: none;
+}
+
+/* 普通命中载具刻度样式 */
+.bf-damage-health.bf-vehicle-damage-health .bf-damage-health-marker {
+    background: rgba(245, 245, 245, 0.98);
+    border-color: rgba(245, 245, 245, 0.8);
+    box-shadow: none;
+}
+
+/* 暴击命中刻度样式 */
+.bf-damage-health .bf-damage-health-marker.bf-crit-hit {
+    width: 3px;
+    background: rgba(255, 240, 180, 0.98);
+    border-color: rgba(255, 240, 180, 0.8);
+}
+
+/* 暴击命中掉血样式 */
+.bf-damage-health .bf-damage-health-lost.bf-crit-hit {
+    background: rgba(255, 240, 180, 0.8);
+    box-shadow: 0 0 5px rgba(255, 240, 180, 0.8);
+}
+
+
+.bf-damage-health-marker-hit {
+    animation: bf-damage-health-tick 500ms linear both;
+    /* animation: bf-damage-health-tick 500ms cubic-bezier(0.15, 0.85, 0.5, 0.9) both; */
+}
+
+/* 受击刻度先短暂加粗，再扩展并淡出。 */
+@keyframes bf-damage-health-tick {
+    0% { opacity: 1; transform: translate(-50%, -50%) scaleY(1.0); }
+    50% { opacity: 0.75; transform: translate(-50%, -50%) scaleY(3.2); }
+    100% { opacity: 0; transform: translate(-50%, -50%) scaleY(4.8); }
 }
