@@ -178,6 +178,7 @@ let damageNumbersConfig = {
     normal: { color: "#FFFFFF", border: "#000000", shadow: "#000000", size: 24, alpha: 1.0 },
     fadeOutMs: 100, lifetimeMs: 1000,
     fontFamily: "Purista_Semibold, Arial, sans-serif",
+    // fontFamily: "Purista_Medium, Arial, sans-serif",
     shadowThickness: DAMAGE_NUMBERS_SHADOW_THICKNESS,
     // 位置参数引用顶部配置，便于玩家集中调整
     position: {
@@ -842,7 +843,7 @@ window.BFHitEffects_ShowHitFeedback = function(type, dispersionAngle = 0, damage
 
 // 载具命中/摧毁专用晃动；步兵反馈不调用此动画，避免共享晃动状态。
 function animateVehicleHitFeedbackShake(legs, damage) {
-    const maxOffset = window.innerHeight * 0.004 * Math.min(Number(damage) / 1000, 1) ;
+    const maxOffset = window.innerHeight * 0.005 * Math.min(Number(damage) / 1000, 1) ;
     const randomOffset = (distance) => {
         const angle = Math.random() * Math.PI * 2;
         return {
@@ -937,7 +938,7 @@ function renderHitFeedback(type, dispersionAngle, soldierDamage, vehicleDamage, 
                 playSoundByFolder('vhit_common',4);
                 playSoundByFolder('vhit_alt');
                 if (!isDisabledShot) {                    
-                    playSoundByFolder('vdest_common',3);
+                    playSoundByFolder('edest_common',4);
                 }
             }
             playSoundByFolder('vhit_common'); 
@@ -947,7 +948,7 @@ function renderHitFeedback(type, dispersionAngle, soldierDamage, vehicleDamage, 
                 playSoundByFolder('vhit_common',4);
                 playSoundByFolder('vhit_alt');
                 if (!isDisabledShot) {                    
-                    playSoundByFolder('vdest_common',3);
+                    playSoundByFolder('edest_common',4);
                     playSoundByFolder('hit_common', 3);
                 }
             }
@@ -960,8 +961,8 @@ function renderHitFeedback(type, dispersionAngle, soldierDamage, vehicleDamage, 
                 playSoundByFolder('vhit_alt');
             }
             playSoundByFolder('vhit_common');
-            playSoundByFolder('vdest_common',3);
-            playSoundByFolder('vdest_crit', 1);
+            playSoundByFolder('edest_common',4);
+            playSoundByFolder('vdest_common');
         } else if (type === 'vdest_crit') {
             if (isHeavyHit) {
                 playSoundByFolder('ehit_common',2);
@@ -970,8 +971,8 @@ function renderHitFeedback(type, dispersionAngle, soldierDamage, vehicleDamage, 
             }
             playSoundByFolder('vhit_crit');
             playSoundByFolder('vhit_common');  
-            playSoundByFolder('vdest_common',3);
-            playSoundByFolder('vdest_crit', 1);
+            playSoundByFolder('edest_common',4);
+            playSoundByFolder('vdest_common');
             playSoundByFolder('kill_common');
         // 不是以上情况，则播放击中身体或头部的音效
         } else {

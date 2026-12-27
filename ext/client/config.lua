@@ -34,7 +34,7 @@ return {
     SoundVehicleHit = { Folder = "vhit_common", Count = 3 }, -- 普通载具命中音效池
     SoundVehicleHitAlt = { Folder = "vhit_alt", Count = 10 }, -- 载具重击替代音效池
     SoundVehicleHitCrit = { Folder = "vhit_crit", Count = 3 }, -- 载具暴击命中音效池
-    SoundVehicleDestroy = { Folder = "vdest_common", Count = 1 }, -- 载具摧毁音效池
+    SoundVehicleDestroy = { Folder = "vdest_common", Count = 6 }, -- 载具摧毁音效池
     SoundVehicleDestroyCrit = { Folder = "vdest_crit", Count = 1 }, -- 载具暴击摧毁音效池
     SoundEquipmentHit = { Folder = "ehit_common", Count = 1 }, -- 装备命中音效池
     SoundEquipmentDestroy = { Folder = "edest_common", Count = 1 }, -- 装备摧毁音效池
@@ -341,6 +341,7 @@ return {
     -- ==========================================================================
     DamageNumbers = {
         Enabled = true,
+        FontFamily = "Purista_Semibold, Arial, sans-serif", -- [伤害数字] 字体
         DamageInfoScale = 100,            -- [伤害信息缩放] 相对 1440p 基准的百分比，允许范围 50–200
         HealthBarEnabled = true,          -- [血条] 是否显示士兵与载具血条
         DamageIconEnabled = true,        -- [伤害图标] 是否显示 SoldierIcon / VehicleIcon

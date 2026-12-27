@@ -552,6 +552,7 @@ local function BFHitEffects_HandleVehicleDamageFeedback(snapshot)
     -- 待确认的疑似摧毁，作为PendingVehicleHitFeedback等待Engine:Update。
     if snapshot.healthAfter <= 0 then
         snapshot.waitFrames = 0
+        -- 这里可以直接顶掉之前的PendingVehicleHitFeedback，因为相对更靠后的伤害源一定是摧毁伤害，但是瘫痪不同，需要处理所有伤害源
         BFHitEffects_PendingVehicleHitFeedback[uid] = snapshot
         -- 如果疑似摧毁，则不再进行后续疑似瘫痪的延迟判断
         return

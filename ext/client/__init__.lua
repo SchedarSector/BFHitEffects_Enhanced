@@ -16,12 +16,12 @@ local soundExplosiveCount= tonumber(tagConfig.SoundExplosive.Count) or 1
 local soundHitCommonCount = tonumber(tagConfig.SoundHitCommon.Count) or 1
 local soundHitHeadCount = tonumber(tagConfig.SoundHitHead.Count) or 1
 local soundVehicleHitCount = tonumber(tagConfig.SoundVehicleHit.Count) or 3
-local soundVehicleHitAltCount = tonumber((tagConfig.SoundVehicleHitAlt or {}).Count) or 10
+local soundVehicleHitAltCount = tonumber(tagConfig.SoundVehicleHitAlt.Count) or 10
 local soundVehicleHitCritCount = tonumber(tagConfig.SoundVehicleHitCrit.Count) or 4
-local soundVehicleDestroyCount = tonumber(tagConfig.SoundVehicleDestroy.Count) or 1
+local soundVehicleDestroyCount = tonumber(tagConfig.SoundVehicleDestroy.Count) or 6
 local soundVehicleDestroyCritCount = tonumber(tagConfig.SoundVehicleDestroyCrit.Count) or 1
-local soundEquipmentHitCount = tonumber((tagConfig.SoundEquipmentHit or {}).Count) or 1
-local soundEquipmentDestroyCount = tonumber((tagConfig.SoundEquipmentDestroy or {}).Count) or 1
+local soundEquipmentHitCount = tonumber(tagConfig.SoundEquipmentHit.Count) or 1
+local soundEquipmentDestroyCount = tonumber(tagConfig.SoundEquipmentDestroy.Count) or 1
 
 local vehicleLookupByType = {}
 for displayName, vehicleInfo in pairs(tagConfig.VehicleInfoDict or {}) do
@@ -312,7 +312,7 @@ local function SyncSettingsToJS()
         (dnConfig.Normal and dnConfig.Normal.Alpha) or 1.0,
         dnConfig.FadeOutMs or 150,
         dnConfig.LifetimeMs or 250,
-        (dnConfig.FontFamily or "Purista_Semibold"):gsub('"', '\\"')
+        (dnConfig.FontFamily or "Purista_Semibold, Arial, sans-serif"):gsub('"', '\\"')
     )
 
     -- 最终组合成一条 JS 调用

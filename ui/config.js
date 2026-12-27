@@ -94,7 +94,7 @@ export default {
         vhit_common: { folder: "vhit_common", count: 2 },
         vhit_alt: { folder: "vhit_alt", count: 10 },
         vhit_crit: { folder: "vhit_crit", count: 3 },
-        vdest_common: { folder: "vdest_common", count: 1 },
+        vdest_common: { folder: "vdest_common", count: 6 },
         vdest_crit: { folder: "vdest_crit", count: 1 },
         ehit_common: { folder: "ehit_common", count: 1 },
         edest_common: { folder: "edest_common", count: 1 }
