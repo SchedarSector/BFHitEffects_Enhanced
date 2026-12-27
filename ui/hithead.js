@@ -214,7 +214,7 @@ const DAMAGE_NUMBER_POP_SCALE_MULTIPLIER_MIN = 0.9;
 const DAMAGE_NUMBER_POP_SCALE_MULTIPLIER_MAX = 1.1;
 const SOLDIER_DAMAGE_POP_SCALE_MAX_DAMAGE = 100;
 const VEHICLE_DAMAGE_POP_SCALE_MAX_DAMAGE = 1000;
-const DAMAGE_NUMBER_POP_DURATION_MS = 100;
+const DAMAGE_NUMBER_POP_DURATION_MS = 75;
 const DAMAGE_NUMBER_ROW_LAYOUT_HEIGHT = 36;
 let anonymousDamageNumberId = 0;
 
@@ -1862,7 +1862,7 @@ function getDamageNumberPopTextShadow(progress, color, border, shadow) {
         startRadius + (endRadii[index] - startRadius) * progress
     );
     radii.push(startRadii[4] + (endRadii[4] - startRadii[4]) * progress);
-    return `0 0 ${radii[0]}px ${borderColor}, 0 0 ${radii[1]}px ${borderColor}, 0 0 ${radii[2]}px ${borderColor}, 0 0 ${radii[3]}px ${shadowColor}, 0 0 ${radii[4]}px ${shadowColor}`;
+    return `0 0 ${radii[0]}px ${textColor}, 0 0 ${radii[1]}px ${borderColor}, 0 0 ${radii[2]}px ${borderColor}, 0 0 ${radii[3]}px ${shadowColor}, 0 0 ${radii[4]}px ${shadowColor}`;
 }
 
 // 创建带统一描边与光晕样式的伤害文本节点。
