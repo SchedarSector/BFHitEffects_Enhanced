@@ -15,8 +15,10 @@ const HITFEEDBACK_MARKER_PATHS = {
     hit_head: config.markerHitHead,
     kill_common: config.markerKillCommon,
     kill_common_disabled: config.markerKillCommon_Disabled,
+    kill_common_alt_disabled: config.markerKillCommon_Alt_Disabled,
     kill_head: config.markerKillHead,
     kill_head_disabled: config.markerKillHead_Disabled,
+    kill_head_alt_disabled: config.markerKillHead_Alt_Disabled,
     vhit_common: config.markerVHitCommon,
     vhit_common_alt: config.markerVHitCommon_Alt,
     vhit_common_disabled: config.markerVHitCommon_Disabled,
@@ -209,10 +211,10 @@ const DAMAGE_NUMBER_REFLOW_BATCH_MS = 30;
 const DAMAGE_NUMBER_KILL_POP_SCALE = 1.25;
 const DAMAGE_NUMBER_HIT_POP_SCALE = 1.25;
 const DAMAGE_NUMBER_POP_SCALE_MULTIPLIER_MIN = 0.9;
-const DAMAGE_NUMBER_POP_SCALE_MULTIPLIER_MAX = 1.0;
+const DAMAGE_NUMBER_POP_SCALE_MULTIPLIER_MAX = 1.1;
 const SOLDIER_DAMAGE_POP_SCALE_MAX_DAMAGE = 100;
 const VEHICLE_DAMAGE_POP_SCALE_MAX_DAMAGE = 1000;
-const DAMAGE_NUMBER_POP_DURATION_MS = 150;
+const DAMAGE_NUMBER_POP_DURATION_MS = 100;
 const DAMAGE_NUMBER_ROW_LAYOUT_HEIGHT = 36;
 let anonymousDamageNumberId = 0;
 
@@ -840,7 +842,7 @@ window.BFHitEffects_ShowHitFeedback = function(type, dispersionAngle = 0, damage
 
 // 载具命中/摧毁专用晃动；步兵反馈不调用此动画，避免共享晃动状态。
 function animateVehicleHitFeedbackShake(legs, damage) {
-    const maxOffset = window.innerHeight * 0.003 * Math.min(Number(damage) / 800, 1) ;
+    const maxOffset = window.innerHeight * 0.004 * Math.min(Number(damage) / 1000, 1) ;
     const randomOffset = (distance) => {
         const angle = Math.random() * Math.PI * 2;
         return {
@@ -906,9 +908,9 @@ function renderHitFeedback(type, dispersionAngle, soldierDamage, vehicleDamage, 
         : type === 'vhit_crit'
             ? (isHeavyHit ? 'vhit_crit_alt_disabled' : 'vhit_crit_disabled')
             : type === 'kill_common'
-                ? 'kill_common_disabled'
+                ? (isHeavyHit ? 'kill_common_alt_disabled' : 'kill_common_disabled')
                 : type === 'kill_head'
-                    ? 'kill_head_disabled'
+                    ? (isHeavyHit ? 'kill_head_alt_disabled' : 'kill_head_disabled')
                     : null;
     const markerPath = (isDisabledShot && disabledMarkerType && HITFEEDBACK_MARKER_PATHS[disabledMarkerType])
         || (isHeavyHit && heavyMarkerType && HITFEEDBACK_MARKER_PATHS[heavyMarkerType])
@@ -917,7 +919,9 @@ function renderHitFeedback(type, dispersionAngle, soldierDamage, vehicleDamage, 
     const isVehicleTarget = type === 'vhit_common' || type === 'vhit_crit'
         || type === 'vdest_common' || type === 'vdest_crit'
         || type === 'ehit_common' || type === 'edest_common';
-    const damage = isVehicleTarget ? vehicleDamage : soldierDamage;
+    const isVehicleStyleFeedback = isVehicleTarget || isDisabledShot;
+    const damage = isVehicleStyleFeedback ? vehicleDamage : soldierDamage;
+    const damageForScale = isVehicleTarget ? vehicleDamage : soldierDamage;
 
     // 播放音效
     if (hitFeedbackConfig.soundEnabled) {
@@ -997,8 +1001,8 @@ function renderHitFeedback(type, dispersionAngle, soldierDamage, vehicleDamage, 
     container.style.height = `${size}px`;
     container.style.width = `${size}px`;
     container.style.opacity = String(cfg.alpha);
-    const damageScale = Math.min((Number(damage) || 0) / (isVehicleTarget ? 1000 : 100), 1);
-    const shouldSpinSoldierFeedback = !isVehicleTarget;
+    const damageScale = Math.min((Number(damageForScale) || 0) / (isVehicleTarget ? 1000 : 100), 1);
+    const shouldSpinSoldierFeedback = !isVehicleStyleFeedback;
     // const shouldSpinSoldierFeedback = isOnFoot && !isVehicleTarget;
     const spinAngle = shouldSpinSoldierFeedback
         ? nextHitFeedbackSpinDirection * (3 + 7 * damageScale) 
@@ -1019,7 +1023,7 @@ function renderHitFeedback(type, dispersionAngle, soldierDamage, vehicleDamage, 
     const inwardDistance = centerGap + armLength * (isDestFeedback ? 0.025 : 0.05);
     const isDisabledVHit = isDisabledShot && (type === 'vhit_common' || type === 'vhit_crit');
     // const reboundDistance = startDistance + armLength * (isKillFeedback ? 0.10 : 0) + armLength * (isDestFeedback ? 0.05 : 0);
-    const reboundDistance = startDistance + armLength * 0.05;
+    const reboundDistance = startDistance + armLength * (isKillFeedback ? 0.05 : 0) + armLength * (isDestFeedback ? 0.025 : 0);
     const fadeOutMs = hitFeedbackConfig.fadeOutMs + (isKillFeedback || isDestFeedback ? 60 : 0);
     const displaytimeMs = hitFeedbackConfig.displaytimeMs + (isKillFeedback || isDestFeedback || isDisabledVHit? 40 : 0);
     const placementAngles = HITFEEDBACK_LEG_LAYOUT.placementAngles || [45, 135, 225, 315];
@@ -1071,7 +1075,7 @@ function renderHitFeedback(type, dispersionAngle, soldierDamage, vehicleDamage, 
 
             container.style.transform = 'translate(-50%, -50%) rotate(0deg)';
             // 仅载具命中/摧毁调用专用晃动；soldier hitfeedback 不会进入此分支。
-            if (isVehicleTarget) {
+            if (isVehicleStyleFeedback) {
                 animateVehicleHitFeedbackShake(legs, damage);
             }
             armNodes.forEach(({ arm, offsetX, offsetY, rotationAngle }) => {
@@ -1306,7 +1310,7 @@ function showDamageNumber(damage, hitType, targetId, healthBefore, healthAfter, 
         row.wrapper.style.width = `${Math.max(1, row.totalElement.offsetWidth + row.totalSuffixElement.offsetWidth + 4)}px`;
         syncDamageIconForRow(row);
         const basePopScale = isKill ? DAMAGE_NUMBER_KILL_POP_SCALE : DAMAGE_NUMBER_HIT_POP_SCALE;
-        const popDurationMs = DAMAGE_NUMBER_POP_DURATION_MS + damageProgress * 150;
+        const popDurationMs = DAMAGE_NUMBER_POP_DURATION_MS + damageProgress * 50;
         triggerDamageNumberPop(row, basePopScale * damageScaleMultiplier, cfg, popDurationMs);
 
         if (row.deltaNumEnabled) {
@@ -1400,7 +1404,7 @@ function triggerDamageNumberPop(row, popScale, cfg, durationMs) {
             element.style.transform = progress >= 1 ? '' : `scale(${currentScale})`;
             element.style.textShadow = progress >= 1
                 ? defaultTextShadow
-                : getDamageNumberPopTextShadow(progress, cfg.border, cfg.shadow);
+                : getDamageNumberPopTextShadow(progress, cfg.color, cfg.border, cfg.shadow);
             if (progress >= 1) {
                 element.damageNumberPopFrame = null;
                 return;
@@ -1848,15 +1852,17 @@ function getDamageNumberDefaultTextShadow(border, shadow) {
     return `0 0 12px ${borderColor}, 0 0 24px ${shadowColor}, 0 0 36px ${shadowColor}`;
 }
 
-function getDamageNumberPopTextShadow(progress, border, shadow) {
+function getDamageNumberPopTextShadow(progress, color, border, shadow) {
+    const textColor = color || '#000000'; 
     const borderColor = border || '#000000';
     const shadowColor = shadow || '#000000';
-    const startRadii = [18, 36, 56];
-    const endRadii = [12, 24, 36];
+    const startRadii = [8, 16, 32, 48, 56];
+    const endRadii = [0, 0, 12, 24, 36];
     const radii = startRadii.map((startRadius, index) =>
         startRadius + (endRadii[index] - startRadius) * progress
     );
-    return `0 0 ${radii[0]}px ${borderColor}, 0 0 ${radii[1]}px ${shadowColor}, 0 0 ${radii[2]}px ${shadowColor}`;
+    radii.push(startRadii[4] + (endRadii[4] - startRadii[4]) * progress);
+    return `0 0 ${radii[0]}px ${borderColor}, 0 0 ${radii[1]}px ${borderColor}, 0 0 ${radii[2]}px ${borderColor}, 0 0 ${radii[3]}px ${shadowColor}, 0 0 ${radii[4]}px ${shadowColor}`;
 }
 
 // 创建带统一描边与光晕样式的伤害文本节点。
@@ -1885,7 +1891,7 @@ function updateDamageNumberTextStyle(element, cfg, size) {
     element.style.lineHeight = `${size}px`;
     element.style.opacity = String(cfg.alpha);
     element.style.webkitTextStroke = `1.5px ${cfg.border || '#000000'}`;
-    element.style.textShadow = getDamageNumberPopTextShadow(0, cfg.border, cfg.shadow);
+    element.style.textShadow = getDamageNumberPopTextShadow(0, cfg.color, cfg.border, cfg.shadow);
 }
 
 // Show this event's rounded damage (not the accumulated row total). The shared

@@ -1,8 +1,8 @@
 {
   "Name": "BFHitEffects_Enhanced",
-  "Authors": ["秋水所共挚","地狱火"],
+  "Authors": ["秋水所共挚_Augusta","地狱火_SchedarSector"],
   "Description": "",
-  "Version": "1.3.0",
+  "Version": "1.3.2",
   "HasVeniceEXT": true,
   "HasWebUI": true,
   "Dependencies": {

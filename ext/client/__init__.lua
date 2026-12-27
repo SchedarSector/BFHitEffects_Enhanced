@@ -405,6 +405,7 @@ NetEvents:Subscribe('BFHitEffects_VehicleDestroyed', function(vehicleTypeName)
     local vehicleLookup = GetVehicleLookup(vehicleTypeName)
     local vehicleInfo = vehicleLookup and vehicleLookup.Info
     local maxHealth = vehicleInfo and tonumber(vehicleInfo.MaxHealth)
+    -- 摧毁设备不显示摧毁载具图标
     if maxHealth and maxHealth <= 100 then return end
     SendKillIconToUI("VEHICLE_DESTRUCTION")
 end)

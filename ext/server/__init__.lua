@@ -5,6 +5,10 @@
 -- 载具摧毁追踪：暂存最后一名有效敌方伤害者（包含 bot），在 Vehicle:Destroyed 校验身份、分值和阵营。
 -- ==============================================================================
 
+-- ==========================================
+-- 【1. 字典统一注册】
+-- ==========================================
+
 local BFHitEffects_Info = require("info")
 local BFHitEffects_VehicleInfo = BFHitEffects_Info.VehicleInfoDict
 local BFHitEffects_DamageTypeDict = BFHitEffects_Info.DamageTypeDict
@@ -15,7 +19,7 @@ for _, vehicleInfo in pairs(BFHitEffects_VehicleInfo or {}) do
     end
 end
 
--- 【0. 机器人识别】
+--  机器人识别
 -- 💡 VU 的 Player 没有 isBot 属性，只能通过间接特征判断：
 --    1) 名字前缀 ：fun-bots 的机器人名字固定以 "BOT_" 开头 (Registry.COMMON.BOT_TOKEN)，默认启用
 --    2) onlineId ：PlayerManager:CreatePlayer 创建的机器人没有真实账号（onlineId 通常为 0），
@@ -34,10 +38,32 @@ local function BFHitEffects_IsBot(player)
         and string.lower(string.sub(name, 1, BFHitEffects_BotNamePrefixLength)) == BFHitEffects_BotNamePrefixLower
 end
 
--- Soldier:Damage 采集伤害快照并 Pass；普通 HitEvent 在 Hook 内发送，疑似击杀交由 Player:Update 确认。
+-- soldier伤害与击杀判断所使用字典，key为player的Id
 local BFHitEffects_PendingHitFeedback = BFHitEffects_PendingHitFeedback or {}
 local BFHitEffects_SoldierKIA = BFHitEffects_SoldierKIA or {}
 local BFHitEffects_PlayerKitNameInfo = BFHitEffects_PlayerKitNameInfo or{}
+
+-- vehicle伤害与瘫痪、摧毁判断所使用字典，key为vehicle的Id
+local BFHitEffects_VehicleHealthBuffer = BFHitEffects_VehicleHealthBuffer or {}
+local BFHitEffects_PendingVehicleDisableHit = BFHitEffects_PendingVehicleDisableHit or {}
+local BFHitEffects_PendingVehicleHitFeedback = BFHitEffects_PendingVehicleHitFeedback or {}
+local BFHitEffects_VehicleDestruction = BFHitEffects_VehicleDestruction or {}
+local BFHitEffects_VehicleDamager = BFHitEffects_VehicleDamager or {}
+local BFHitEffects_VehicleDisabler = BFHitEffects_VehicleDisabler or {}
+local BFHitEffects_VehicleDisablement = BFHitEffects_VehicleDisablement or {}
+local BFHitEffects_DisabledThresholdInfo = BFHitEffects_DisabledThresholdInfo or {}
+local BFHitEffects_VehicleNameInfo = BFHitEffects_VehicleNameInfo or {}
+local BFHitEffects_VehicleTempTeam = BFHitEffects_VehicleTempTeam or{}
+
+-- vehicle伤害与瘫痪、摧毁判断所使用字典，key为player的Id
+local BFHitEffects_ScoredDestruction = BFHitEffects_ScoredDestruction or {}
+local BFHitEffects_ScoredDisablement = BFHitEffects_ScoredDisablement or {}
+local BFHitEffects_VehicleOccupation = BFHitEffects_VehicleOccupation or {}
+local BFHitEffects_PlayerVehicleEntryIds = BFHitEffects_PlayerVehicleEntryIds or {}
+
+-- ==========================================
+-- 【2. soldier伤害与击杀逻辑】
+-- ==========================================
 
 local function BFHitEffects_NormalizeWeaponName(value)
     if type(value) ~= "string" or value == "" then return "" end
@@ -216,12 +242,16 @@ Events:Subscribe('Player:Respawn', function(player)
     if not player then return end
     local playerId = player.id
     if playerId ~= nil then
-        -- 此处不兜底取值，第一次命中的时候再取值兜底
+        -- 此处不兜底取值，第一次命中的时候再取值兜底（这里如果做兜底，可能会导致误取空值导致后续反复取值）
         BFHitEffects_PlayerKitNameInfo[playerId] = BFHitEffects_GetSelectedKitName(player)
-        -- 如果没有载具摧毁得分记录，则初始化为0，只对人类玩家生效
-        -- if not BFHitEffects_ScoredDestruction[playerId] and not BFHitEffects_IsBot(player) then
-        --     BFHitEffects_ScoredDestruction[playerId] = 0
-        -- end
+        -- 如果没有载具摧毁得分记录，则初始化为0
+        if not BFHitEffects_ScoredDestruction[playerId] then
+            BFHitEffects_ScoredDestruction[playerId] = { destScore = 0, waitingFrames = 0 }
+        end
+        -- 如果没有载具瘫痪得分记录，则初始化为0
+        if not BFHitEffects_ScoredDisablement[playerId] then
+            BFHitEffects_ScoredDisablement[playerId] = { disableScore = 0, waitingFrames = 0 }
+        end
     end
 end)
 
@@ -297,12 +327,13 @@ Events:Subscribe('Player:Left', function(player)
         BFHitEffects_PlayerVehicleEntryIds[playerId] = nil
         BFHitEffects_VehicleOccupation[playerId] = nil
         BFHitEffects_PlayerKitNameInfo[playerId] = nil
-        -- BFHitEffects_ScoredDestruction[playerId] = nil
+        BFHitEffects_ScoredDestruction[playerId] = nil
+        BFHitEffects_ScoredDisablement[playerId] = nil
     end
 
 end)
 
--- 【2. 特殊武器映射表】(仅保留非爆炸的特殊击杀)
+-- 特殊武器映射表
 local BFHitEffects_WeaponMap = {
     -- ["U_Defib"] = "DEFIB",
     ["U_Knife"] = "KNIFE",
@@ -311,7 +342,6 @@ local BFHitEffects_WeaponMap = {
     -- ["U_Repairtool"] = "REPAIR",
 }
 
--- 【3. 核心判定逻辑：Player:Killed】
 Events:Subscribe('Player:Killed', function(player, inflictor, position, weapon, isRoadKill, isHeadShot, wasVictimInReviveState, info)
     -- 真人玩家死亡后清除载具状态，避免复活/死亡期间继续沿用旧座位状态。
     if not player then return end
@@ -320,7 +350,7 @@ Events:Subscribe('Player:Killed', function(player, inflictor, position, weapon, 
 
     if uid and player.teamId ~= nil then
         BFHitEffects_VehicleTempTeam[uid] = {
-            exitTime = os.time()
+            exitTime = os.time(),
             hotTeamId = player.teamId,
         }
     end
@@ -399,20 +429,8 @@ Events:Subscribe('Player:Killed', function(player, inflictor, position, weapon, 
 end)
 
 -- ==========================================
---  【4. 载具摧毁追踪】(独立于步兵击杀)
+--  【3. 载具伤害、瘫痪与摧毁追踪】
 -- ==========================================
-BFHitEffects_VehicleHealthBuffer = BFHitEffects_VehicleHealthBuffer or {}
-BFHitEffects_PendingVehicleDisableHit = BFHitEffects_PendingVehicleDisableHit or {}
-BFHitEffects_VehicleDisablement = BFHitEffects_VehicleDisablement or {}
-BFHitEffects_PendingVehicleHitFeedback = BFHitEffects_PendingVehicleHitFeedback or {}
-BFHitEffects_VehicleDestruction = BFHitEffects_VehicleDestruction or {}
-BFHitEffects_VehicleDisabler = BFHitEffects_VehicleDisabler or {}
-BFHitEffects_VehicleOccupation = BFHitEffects_VehicleOccupation or {}
-BFHitEffects_VehicleTempTeam = BFHitEffects_VehicleTempTeam or{}
-BFHitEffects_PlayerVehicleEntryIds = BFHitEffects_PlayerVehicleEntryIds or {}
-BFHitEffects_VehicleNameInfo = BFHitEffects_VehicleNameInfo or {}
-BFHitEffects_DisabledThresholdInfo = BFHitEffects_DisabledThresholdInfo or {}
--- BFHitEffects_ScoredDestruction = BFHitEffects_ScoredDestruction or {}
 
 local function BFHitEffects_GetVehicleHealth(vehicle)
     local health
@@ -499,6 +517,17 @@ Events:Subscribe('Vehicle:Exit', function(vehicle, player)
 end)
 
 
+-- 载具每次刷新都预存载具名称和载具瘫痪阈值，减少damage事件时的计算量
+Events:Subscribe('Vehicle:SpawnDone', function(vehicle)
+    if not vehicle then return end
+    local uid = vehicle.uniqueId
+    if uid ~= nil then
+        -- 这里不兜底，为了首次命中的时候再判断兜底
+        BFHitEffects_VehicleNameInfo[uid] = BFHitEffects_GetVehicleName(vehicle) 
+        BFHitEffects_DisabledThresholdInfo[uid] = BFHitEffects_GetVehicleDisabledThreshold(vehicle) 
+    end
+end)
+
 local function BFHitEffects_SendVehicleDamage(snapshot, hitType)
     NetEvents:SendToLocal(
         'BFHitEffects_VehicleHitEvent', snapshot.attacker, hitType, snapshot.damage,
@@ -512,63 +541,46 @@ local function BFHitEffects_SendVehicleDamage(snapshot, hitType)
     )
 end
 
-
 local function BFHitEffects_HandleVehicleDamageFeedback(snapshot)
     local uid = snapshot.uid
     local attacker = snapshot.attacker
 
-    -- 因为VehicleDestruction与damage事件没有严格先后顺序，可能存在先于真正的最后一击判断生成的情况，因此此处不能判断摧毁
+    -- 因为VehicleDestruction与damage事件没有严格先后顺序，可能存在先于真正的最后一击判断生成的情况，因此此处不能直接判断摧毁
     -- 必须等待至少1帧，再通过Engine:Update中疑似最后一击与VehicleDestruction对应的逻辑来判断
     -- 这里与soldier:killed不同，因为soldier:killed与damage都有attacker可以对应
 
-    -- 待确认的疑似摧毁，或者疑似瘫痪，作为PendingVehicleHitFeedback等待Engine:Update。
+    -- 待确认的疑似摧毁，作为PendingVehicleHitFeedback等待Engine:Update。
     if snapshot.healthAfter <= 0 then
         snapshot.waitFrames = 0
         BFHitEffects_PendingVehicleHitFeedback[uid] = snapshot
+        -- 如果疑似摧毁，则不再进行后续疑似瘫痪的延迟判断
         return
     end
-
-    -- 疑似瘫痪，作为PendingVehicleDisaleHit等待Engine:Update，后续update只是判断，伤害信息的样式在此处已经发送
-    -- if snapshot.healthAfter < snapshot.disabledThreshold and snapshot.healthBefore >= snapshot.disabledThreshold then
-    --     snapshot.waitFrames = 0
-    --     BFHitEffects_PendingVehicleDisableHit[uid] = snapshot
-    --     -- 这里不return，因为只用于判断是否为瘫痪一击，而下面的hitFeedback还是要正常发的（样式在client和js中调整）
-    -- end
-
-    -- 如果载具血量低于瘫痪阈值，直接记录最后一个造成伤害的敌对玩家记录为瘫痪者，用于燃烧自毁的时候发送提示
-    -- 中立载具也会发送提示，只要玩家队伍与载具HotTeam不同
-    if snapshot.healthAfter < snapshot.disabledThreshold
-        and snapshot.attacker.teamId ~= snapshot.hotTeam then
-        BFHitEffects_VehicleDisabler[uid] = { disabler = snapshot.attacker, hotTeam = snapshot.hotTeam }
-        -- 这里不return，因为只用于判断是否为瘫痪一击，而下面的hitFeedback还是要正常发的（样式在client和js中调整）
+    
+    -- 疑似瘫痪，作为PendingVehicleDisaleHit等待Engine:Update判断是否为disabler
+    -- isDisabledShot此前在damage事件中计算过，对应刚好低于瘫痪阈值的一次攻击，但是未覆盖低于阈值维修后再瘫痪的情况
+    if snapshot.healthAfter < snapshot.disabledThreshold then
+        snapshot.waitFrames = 0
+        BFHitEffects_PendingVehicleDisableHit[uid] = snapshot
+        -- 记录最后一个低于瘫痪血量时伤害载具的敌对玩家，用于后续判断是否为destroyer
+        if snapshot.attacker.teamId ~= snapshot.hotTeam then
+            BFHitEffects_VehicleDamager[uid] = { damager = snapshot.attacker, hotTeam = snapshot.hotTeam }
+        end
+        -- 等engine:Update中判断是否为disabler，再发送相关事件
+        return
     end
 
     -- 非疑似摧毁，人类attacker，且对敌人乘坐载具伤害或者HotTeam敌对载具瘫痪，立刻发送伤害叉号与数字
-    -- 这里要发送伤害信息，所以中立载具不发送（与游戏killfeed逻辑一致）
     if (not BFHitEffects_IsBot(attacker)
             and snapshot.vehicleTeam ~= TeamId.TeamNeutral
-            and attacker.teamId ~= snapshot.vehicleTeam)
-        or (snapshot.hotTeam ~= TeamId.TeamNeutral
-            and attacker.teamId ~= snapshot.hotTeam
-            and snapshot.isDisabledShot) then
+            and attacker.teamId ~= snapshot.vehicleTeam) then
+        -- or (snapshot.hotTeam ~= TeamId.TeamNeutral
+        --     and attacker.teamId ~= snapshot.hotTeam
+        --     and snapshot.isDisabledShot) then
         BFHitEffects_SendVehicleDamage(snapshot, 'vhit_common')
         return
     end
-
 end
-
-
--- 载具每次刷新都预存载具名称和载具瘫痪阈值，减少damage事件时的计算量
-Events:Subscribe('Vehicle:SpawnDone', function(vehicle)
-    if not vehicle then return end
-    local uid = vehicle.uniqueId
-    if uid ~= nil then
-        -- 这里不兜底，为了首次命中的时候再判断兜底
-        BFHitEffects_VehicleNameInfo[uid] = BFHitEffects_GetVehicleName(vehicle) 
-        BFHitEffects_DisabledThresholdInfo[uid] = BFHitEffects_GetVehicleDisabledThreshold(vehicle) 
-    end
-end)
-
 
 -- Vehicle:Damage 记录伤害快照；反馈类型判定和事件发送交由独立函数处理。
 Events:Subscribe('Vehicle:Damage', function(vehicle, damage, info)
@@ -581,13 +593,14 @@ Events:Subscribe('Vehicle:Damage', function(vehicle, damage, info)
     -- 血量读取失败，则不不会进行后面的判断。
     if vehicleHealth < 0 then return end
 
-    -- 计算本次受击前的血量，如果有记录的话采用记录的数据，以应对血量少于damage导致无法准确获取实际伤害数字的情况
-    local healthBefore = BFHitEffects_VehicleHealthBuffer[uid]
-    -- 如果没有缓存血量，或者缓存血量大于本次计算的血量（瘫痪燃烧伤害导致），则使用本次计算的血量加上伤害
-    if not healthBefore or healthBefore > vehicleHealth + damage then
-        healthBefore = vehicleHealth + damage
-    end
+    -- -- 计算本次受击前的血量，应对总血量少于damage导致算出来的之前血量错误（经确认不存在，damage最大为血量总量）
+    -- local healthBefore = BFHitEffects_VehicleHealthBuffer[uid]
+    -- -- 如果没有缓存血量，或者缓存血量大于本次计算的血量（瘫痪燃烧伤害导致），则使用本次计算的血量加上伤害
+    -- if not healthBefore or healthBefore > vehicleHealth + damage then
+    --     healthBefore = vehicleHealth + damage
+    -- end
 
+    local healthBefore = vehicleHealth + damage
     -- 被攻击则更新载具的血量缓存
     BFHitEffects_VehicleHealthBuffer[uid] = vehicleHealth
 
@@ -624,18 +637,18 @@ Events:Subscribe('Vehicle:Damage', function(vehicle, damage, info)
             BFHitEffects_VehicleNameInfo[uid] = BFHitEffects_GetVehicleName(vehicle) or ""
             vehiclename = BFHitEffects_VehicleNameInfo[uid]
         end
-        disabledThreshold = BFHitEffects_DisabledThresholdInfo[uid]
-        if disabledThreshold == nil then
-            -- 第一次命中的时候取值兜底，避免误取空值或反复取值
-            BFHitEffects_DisabledThresholdInfo[uid] = BFHitEffects_GetVehicleDisabledThreshold(vehicle) or 0
-            disabledThreshold = BFHitEffects_DisabledThresholdInfo[uid]
-        end
     end
 
-    -- 将载具血量首次跌破瘫痪阈值、但尚未摧毁载具的这次命中识别为 DisabledShot。
-    local isDisabledShot = disabledThreshold > 0
-        and healthBefore >= disabledThreshold
-        and vehicleHealth < disabledThreshold
+    -- 人机也需要读取，用于后续的对应
+    disabledThreshold = BFHitEffects_DisabledThresholdInfo[uid]
+    if disabledThreshold == nil then
+        -- 第一次命中的时候取值兜底，避免误取空值或反复取值
+        BFHitEffects_DisabledThresholdInfo[uid] = BFHitEffects_GetVehicleDisabledThreshold(vehicle) or 0
+        disabledThreshold = BFHitEffects_DisabledThresholdInfo[uid]
+    end
+    -- 将载具血量首次跌破瘫痪阈值、但尚未摧毁载具的这次命中识别为 DisabledShot
+    -- 这里只用于发送叉号反馈，不用于disabler判断
+    local isDisabledShot = disabledThreshold > 0 and healthBefore >= disabledThreshold and vehicleHealth < disabledThreshold
 
     local snapshot = {
         uid = uid,
@@ -667,35 +680,36 @@ Events:Subscribe('Vehicle:Damage', function(vehicle, damage, info)
 
 end)
 
--- -- 载具被瘫痪时，判定是否为“有效瘫痪敌方载具”
--- Events:Subscribe('Vehicle:Disabled', function(vehicle)
---     if not vehicle or vehicle.uniqueId == nil then return end
---     local uid = vehicle.uniqueId
+-- 载具被瘫痪时，判定是否为“有效瘫痪敌方载具”
+Events:Subscribe('Vehicle:Disabled', function(vehicle)
+    if not vehicle or vehicle.uniqueId == nil then return end
+    local uid = vehicle.uniqueId
 
---     --记录载具是否摧毁，统一在vehicle damage中进行判断。
---     local vehicleTeam = BFHitEffects_GetVehicleTeam(vehicle) or TeamId.TeamNeutral
---     local hotTeamId = vehicleTeam
+    --记录载具是否摧毁，统一在vehicle damage中进行判断。
+    local vehicleTeam = BFHitEffects_GetVehicleTeam(vehicle) or TeamId.TeamNeutral
+    local hotTeamId = vehicleTeam
 
---     if hotTeamId == TeamId.TeamNeutral then
---         --如果载具临时队伍存在且最近退出时间在15秒内，则使用该临时队伍作为hotTeamId
---         hotTeamId = (BFHitEffects_VehicleTempTeam[uid]
---             and BFHitEffects_VehicleTempTeam[uid].exitTime >= (os.time() - 15)
---             and BFHitEffects_VehicleTempTeam[uid].hotTeamId)
---             or TeamId.TeamNeutral
---     end
+    if hotTeamId == TeamId.TeamNeutral then
+        --如果载具临时队伍存在且最近退出时间在15秒内，则使用该临时队伍作为hotTeamId
+        hotTeamId = (BFHitEffects_VehicleTempTeam[uid]
+            and BFHitEffects_VehicleTempTeam[uid].exitTime >= (os.time() - 15)
+            and BFHitEffects_VehicleTempTeam[uid].hotTeamId)
+            or TeamId.TeamNeutral
+    end
 
---     -- 由于瘫痪一击不可能多次并发，所以可以在此进行判断，与VehicleDestruction有所不同
---     if BFHitEffects_PendingVehicleDisableHit[uid] ~= nil then
---         local pending = BFHitEffects_PendingVehicleDisableHit[uid]
---         BFHitEffects_VehicleDisabler[uid] = { disabler = pending.attacker, hotTeam = pending.hotTeam }
---         BFHitEffects_PendingVehicleDisableHit[uid] = nil
---         -- 已经对应上，不用创建BFHitEffects_VehicleDisablement记录
---         return
---     end
---     -- 没有对应上瘫痪一击，则进入延迟判断
---     BFHitEffects_VehicleDisablement[uid] = {hotTeam = hotTeamId, waitingFrames = 0}
+    -- -- 由于瘫痪一击不可能多次并发，所以可以在此进行判断，与VehicleDestruction有所不同
+    -- if BFHitEffects_PendingVehicleDisableHit[uid] ~= nil then
+    --     local pending = BFHitEffects_PendingVehicleDisableHit[uid]
+    --     BFHitEffects_VehicleDamager[uid] = { disabler = pending.attacker, hotTeam = pending.hotTeam }
+    --     BFHitEffects_PendingVehicleDisableHit[uid] = nil
+    --     -- 已经对应上，不用创建BFHitEffects_VehicleDisablement记录
+    --     return
+    -- end
 
--- end)
+    -- 记录并作为延迟判断的依据
+    BFHitEffects_VehicleDisablement[uid] = {hotTeam = hotTeamId, waitingFrames = 0}
+
+end)
 
 -- 载具被毁时，判定是否为“有效击杀敌方载具”，注意vehiclePoints是摧毁得分而不是血量
 Events:Subscribe('Vehicle:Destroyed', function(vehicle, vehiclePoints, hotTeam)
@@ -710,7 +724,9 @@ Events:Subscribe('Vehicle:Destroyed', function(vehicle, vehiclePoints, hotTeam)
         --同时也可以给damage中的hotTeam判断进行兜底，因为这里获取到hotTeam，如果敌对必然触发一次摧毁反馈，不管是由pending触发还是到期自动发给最后一个伤害者
         hotTeamId =  hotTeam or TeamId.TeamNeutral
     end
-    -- 再加一层hotTeam的赋值进行兜底
+
+    -- 使用API中原有的hotTeam，避免播报范围被放大
+    -- -- 对hotTeam的赋值进行兜底
     -- if hotTeamId == TeamId.TeamNeutral then
     --     --如果载具临时队伍存在且最近退出时间在15秒内，则使用该临时队伍作为hotTeamId
     --     hotTeamId =  (BFHitEffects_VehicleTempTeam[uid] and BFHitEffects_VehicleTempTeam[uid].exitTime >= (os.time() - 15)) and BFHitEffects_VehicleTempTeam[uid].hotTeamId or TeamId.TeamNeutral
@@ -724,29 +740,49 @@ Events:Subscribe('Vehicle:Destroyed', function(vehicle, vehiclePoints, hotTeam)
         waitingFrames = 0,
         disabledThreshold = BFHitEffects_GetVehicleDisabledThreshold(vehicle) or 0,
     }
-
 end)
 
--- 用于识别助攻等事项（目前仍不准确，比如一次击杀助攻可能收到多个statEvent）
--- Events:Subscribe('ScoringSystem:StatEvent', function(player, objectPlayer, statEvent, paramX, paramY, value)
---     if player == nil or statEvent == nil or player.id == nil then return end
---     if not BFHitEffects_IsBot(player) then
---         -- 确认收到载具摧毁加分，这里也有兜底逻辑
---         if statEvent >= 34 and statEvent <=38 then
---             BFHitEffects_ScoredDestruction[player.id] = (BFHitEffects_ScoredDestruction[player.id] or 0) + 1
---         end
+-- ==========================================
+--  【4. 得分事件记录（用于确认摧毁和瘫痪），以及延迟确认的击杀、瘫痪、摧毁】
+-- ==========================================
 
---         -- if statEvent == 73 then
---         --     ChatManager:SendMessage("[Kill Assist]Event ID: " .. tostring(statEvent) .. " | Value: " .. tostring(value) .. " | ParamX: " .. tostring(paramX) .. " | ParamY: " .. tostring(paramY), player)
---         -- elseif statEvent == 59 then
---         --     ChatManager:SendMessage("[Suppression Assist]Event ID: " .. tostring(statEvent) .. " | Value: " .. tostring(value) .. " | ParamX: " .. tostring(paramX) .. " | ParamY: " .. tostring(paramY), player)
---         -- end
---     end
--- end)
+-- 用于记录确认得分的载具摧毁和载具瘫痪
+Events:Subscribe('ScoringSystem:StatEvent', function(player, objectPlayer, statEvent, paramX, paramY, value)
+    if player == nil or statEvent == nil or player.id == nil then return end
+    -- 34-38为摧毁加分对应的统计，这里记录玩家的确认摧毁次数
+    if statEvent >= 34 and statEvent <= 38 then
+        if BFHitEffects_ScoredDestruction[player.id] then
+            -- 已经有记录，增加确认摧毁计数
+            BFHitEffects_ScoredDestruction[player.id].destScore = (BFHitEffects_ScoredDestruction[player.id].destScore or 0) + 1
+            -- 重置等待帧数，确保下次统计从0开始可以等满5帧
+            BFHitEffects_ScoredDestruction[player.id].waitingFrames = 0
+        else
+            -- 如果没有记录，初始化确认摧毁计数
+            BFHitEffects_ScoredDestruction[player.id] = { destScore = 1, waitingFrames = 0 }
+        end
+    -- 34-38为瘫痪加分对应的统计，这里记录玩家的确认瘫痪次数
+    elseif statEvent == 40 then
+        if BFHitEffects_ScoredDisablement[player.id] then
+            -- 已经有记录，增加确认瘫痪计数
+            BFHitEffects_ScoredDisablement[player.id].disableScore = (BFHitEffects_ScoredDisablement[player.id].disableScore or 0) + 1
+            -- 重置等待帧数，确保下次统计从0开始可以等满5帧
+            BFHitEffects_ScoredDisablement[player.id].waitingFrames = 0
+        else
+            -- 如果没有记录，初始化确认瘫痪计数
+            BFHitEffects_ScoredDisablement[player.id] = { disableScore = 1, waitingFrames = 0 }
+        end
+    end
+    -- 识别助攻等事项仍不准确，一次击杀助攻可能收到多个statEvent
+    -- if statEvent == 73 then
+    --     ChatManager:SendMessage("[Kill Assist]Event ID: " .. tostring(statEvent) .. " | Value: " .. tostring(value) .. " | ParamX: " .. tostring(paramX) .. " | ParamY: " .. tostring(paramY), player)
+    -- elseif statEvent == 59 then
+    --     ChatManager:SendMessage("[Suppression Assist]Event ID: " .. tostring(statEvent) .. " | Value: " .. tostring(value) .. " | ParamX: " .. tostring(paramX) .. " | ParamY: " .. tostring(paramY), player)
+    -- end
+end)
 
 -- 每帧统一处理步兵与载具的待确认反馈，避免对每名玩家重复扫描载具 pending 表。
 Events:Subscribe('Engine:Update', function()
-    -- pending soldier feedback登记2帧后，开始确认是否为摧毁
+    -- pending soldier feedback登记1帧后，开始确认是否为击杀
     for victimId, pending in pairs(BFHitEffects_PendingHitFeedback) do
         pending.waitFrames = (pending.waitFrames or 0) + 1
         if pending.waitFrames >= 1 then
@@ -762,7 +798,7 @@ Events:Subscribe('Engine:Update', function()
                 BFHitEffects_SendSoldierDamage(pending, hitType)                
                 BFHitEffects_PendingHitFeedback[victimId] = nil
             -- 注意这个elseif不是和pending.waitFrames >= 1对齐（如果对齐必然无法进入本分支），而是独立判断等待帧数是否达到2帧
-            elseif pending.waitFrames >= 2 then
+            elseif pending.waitFrames >= 3 then
                 local hitType = pending.isHeadshot and "hit_head" or "hit_common"
                 BFHitEffects_SendSoldierDamage(pending, hitType)
                 BFHitEffects_PendingHitFeedback[victimId] = nil
@@ -794,62 +830,94 @@ Events:Subscribe('Engine:Update', function()
         end
     end
 
+    -- 上面handleVehicleDamage中，如果疑似摧毁，则不会形成疑似瘫痪待判断伤害记录，因此不会重复发送
+    -- PendingVehicleDisableHit反馈登记1帧后，开始确认是否为瘫痪
+    for uid, pending in pairs(BFHitEffects_PendingVehicleDisableHit) do
+        pending.waitFrames = (pending.waitFrames or 0) + 1
+        local attacker = pending.attacker
+        if pending.waitFrames >= 1 then
+            -- 如果attacker瘫痪得分记录大于0，且这个载具存在瘫痪记录，则说明确实发生了瘫痪
+            if attacker and BFHitEffects_VehicleDisablement[uid] ~= nil
+                and BFHitEffects_ScoredDisablement[attacker.id] 
+                and BFHitEffects_ScoredDisablement[attacker.id].disableScore > 0 then
+                -- 标记为瘫痪者
+                BFHitEffects_VehicleDisabler[uid] = { disabler = attacker, hotTeam = pending.hotTeam }
+                if not BFHitEffects_IsBot(attacker)
+                    and pending.hotTeam ~= TeamId.TeamNeutral
+                    and pending.hotTeam ~= attacker.teamId then
+                    -- 确认瘫痪，并标记为瘫痪一击发送伤害反馈
+                    pending.isDisabledShot = true
+                    BFHitEffects_SendVehicleDamage(pending, 'vhit_common')
+                end
+                -- 载具瘫痪得分记录-1
+                BFHitEffects_ScoredDisablement[attacker.id].disableScore = BFHitEffects_ScoredDisablement[attacker.id].disableScore - 1
+                -- 清除待确认瘫痪相关记录
+                BFHitEffects_VehicleDisablement[uid] = nil
+                BFHitEffects_PendingVehicleDisableHit[uid] = nil
+            elseif pending.waitFrames >= 3 then
+                -- 已经判断为非摧毁的敌方伤害（必须有人驾驶的载具），发送伤害反馈
+                if attacker and not BFHitEffects_IsBot(attacker)
+                    and pending.vehicleTeam ~= TeamId.TeamNeutral
+                    and pending.vehicleTeam ~= attacker.teamId then
+                    BFHitEffects_SendVehicleDamage(pending, 'vhit_common')
+                end
+                -- 这里不能清除VehicleDisablement，因为可能还有其他玩家的disabledHit待确认是否造成瘫痪
+                BFHitEffects_PendingVehicleDisableHit[uid] = nil
+            end
+        end
+    end
+    -- 等满5帧，如果没有主动伤害来消耗掉VehicleDisablement记录（比如自行碰撞导致瘫痪），则清除该记录
+    for uid, disablement in pairs(BFHitEffects_VehicleDisablement) do
+        disablement.waitFrames = (disablement.waitFrames or 0) + 1
+        if disablement.waitFrames >= 5 then
+            BFHitEffects_VehicleDisablement[uid] = nil
+        end
+    end
+    -- 等满5帧，BFHitEffects_ScoredDisablement自动清零（可能短期累计多个瘫痪得分，5帧从最后一个开始计）
+    for disablerId, scoredDisablement in pairs(BFHitEffects_ScoredDisablement) do
+        scoredDisablement.waitingFrames = (scoredDisablement.waitingFrames or 0) + 1
+        if scoredDisablement.waitingFrames >= 5 then
+            scoredDisablement.disableScore = 0
+            scoredDisablement.waitingFrames = 0
+        end
+    end
 
-    -- -- PendingVehicleDisableHit反馈登记1帧后，确认是否为瘫痪
-    -- -- 因为pending vehicle disable hit是把载具刚好打到瘫痪血量的一击，因此1帧内不可能有另外的疑似瘫痪一击
-    -- for uid, pending in pairs(BFHitEffects_PendingVehicleDisableHit) do
-    --     pending.waitFrames = (pending.waitFrames or 0) + 1
-    --     if pending.waitFrames >= 1 then
-    --         -- 判断是否实际发生了载具瘫痪，如果是则记录Diabler，并清除瘫痪记录
-    --         if BFHitEffects_VehicleDisablement[uid] ~= nil then
-    --             -- 这里不区分disabler的队伍归属，因为后面取disabler时候的判断包含队伍归属
-    --             BFHitEffects_VehicleDisabler[uid] = { disabler = pending.attacker, hotTeam = pending.hotTeam }
-    --             BFHitEffects_VehicleDisablement[uid] = nil
-    --             BFHitEffects_PendingVehicleDisableHit[uid] = nil
-    --     -- 3帧没等到载具瘫痪发生，那么这次就不是瘫痪一击（不涉及发送击杀或击中反馈，所以可以多等一帧）
-    --     -- 例如：载具被修理到瘫痪血量以上没解除瘫痪，然后发生把载具刚好打到瘫痪血量的一击的情况，这时没有发生disablemnet不能记录Diabler
-    --         elseif pending.waitFrames >= 3 then
-    --             BFHitEffects_PendingVehicleDisableHit[uid] = nil
-    --         end
-    --     end
-    -- end
-    -- -- 等满5帧，如果没有主动伤害来消耗掉_VehicleDisablement记录（比如自行碰撞导致瘫痪），则清除该记录
-    -- for uid, disablement in pairs(BFHitEffects_VehicleDisablement) do
-    --     disablement.waitFrames = (disablement.waitFrames or 0) + 1
-    --     if disablement.waitFrames >= 5 then
-    --         BFHitEffects_VehicleDisablement[uid] = nil
-    --     end
-    -- end
-
-
-    -- PendingVehicleHitFeedback登记2帧后，确认是否为摧毁
-    -- 因为Destruction没有attacker，所以不能从1帧开始判断，避免刚好打到0血没摧毁被判断为摧毁Hit（真正摧毁Hit还没更新到记录中）
+    -- 上面handleVehicleDamage中，如果疑似摧毁，则不会形成疑似瘫痪待判断伤害记录，因此不会重复发送
+    -- PendingVehicleHitFeedback登记1帧后，开始确认是否为摧毁
     for uid, pending in pairs(BFHitEffects_PendingVehicleHitFeedback) do
         pending.waitFrames = (pending.waitFrames or 0) + 1
-        -- 只要有记录，立刻就开始判断
-        if pending.waitFrames >= 2 then
-            -- 对应BFHitEffects_VehicleDestruction记录，进行消耗
+        local attacker = pending.attacker
+        if pending.waitFrames >= 1 then
+            -- 如果attacker摧毁得分记录大于0，且这个载具存在摧毁记录，则说明确实发生了摧毁
             if BFHitEffects_VehicleDestruction[uid] ~= nil then
-                if not BFHitEffects_IsBot(pending.attacker)
-                    and pending.hotTeam ~= TeamId.TeamNeutral
-                    and pending.hotTeam ~= pending.attacker.teamId then
-                    NetEvents:SendTo('BFHitEffects_VehicleDestroyed', pending.attacker, pending.vehiclename)
-                    BFHitEffects_SendVehicleDamage(pending, 'vdest_common')
+                -- 如果attacker存在且有摧毁得分，则处理摧毁逻辑
+                if attacker and BFHitEffects_ScoredDestruction[attacker.id] 
+                and BFHitEffects_ScoredDestruction[attacker.id].destScore > 0 then
+                    if not BFHitEffects_IsBot(attacker)
+                        and pending.hotTeam ~= TeamId.TeamNeutral
+                        and pending.hotTeam ~= attacker.teamId then
+                        NetEvents:SendTo('BFHitEffects_VehicleDestroyed', attacker, pending.vehiclename)
+                        BFHitEffects_SendVehicleDamage(pending, 'vdest_common')
+                    end
+                    -- 载具摧毁得分记录-1
+                    BFHitEffects_ScoredDestruction[attacker.id].destScore = BFHitEffects_ScoredDestruction[attacker.id].destScore - 1
                 end
+                -- 清理瘫痪与摧毁相关记录
                 BFHitEffects_VehicleDestruction[uid] = nil
+                BFHitEffects_VehicleDamager[uid] = nil
                 BFHitEffects_VehicleDisabler[uid] = nil
                 BFHitEffects_VehicleHealthBuffer[uid] = nil
                 BFHitEffects_VehicleTempTeam[uid] = nil
                 BFHitEffects_VehicleNameInfo[uid] = nil
                 BFHitEffects_DisabledThresholdInfo[uid] = nil
+                BFHitEffects_PendingVehicleDisableHit[uid] = nil
+                BFHitEffects_VehicleDisablement[uid] = nil
                 BFHitEffects_PendingVehicleHitFeedback[uid] = nil
-            -- 到了第2帧还没对应到摧毁记录，就作为击中处理
-            else
-            -- elseif pending.waitFrames >= 2 then
-                -- 必须击中确定为目前敌方驾驶的载具，才发送伤害信息
-                if not BFHitEffects_IsBot(pending.attacker)
+            elseif pending.waitFrames >= 3 then
+                -- 已经判断为非摧毁的击中（血量打到0），此时必须击中确定为目前敌方驾驶的载具，才发送伤害信息
+                if attacker and not BFHitEffects_IsBot(attacker)
                     and pending.vehicleTeam ~= TeamId.TeamNeutral
-                    and pending.vehicleTeam ~= pending.attacker.teamId then
+                    and pending.vehicleTeam ~= attacker.teamId then
                     BFHitEffects_SendVehicleDamage(pending, 'vhit_common')
                 end
                 BFHitEffects_PendingVehicleHitFeedback[uid] = nil
@@ -861,42 +929,62 @@ Events:Subscribe('Engine:Update', function()
         destruction.waitingFrames = (destruction.waitingFrames or 0) + 1
         -- 如果摧毁5帧还对应不到主动伤害摧毁记录（如果有的话，VehicleDestruction会被消耗掉），就给认为是disabler燃烧导致摧毁
         if destruction.waitingFrames >= 5 then
-            -- attacker可能会因为载具DisableThreshold为0而不存在，所以需要额外判断
-            local attacker = BFHitEffects_VehicleDisabler[uid] and BFHitEffects_VehicleDisabler[uid].disabler
-            -- hotTeam从VehicleDisabler中获取，范围可能会过大
-            -- local hotTeam = BFHitEffects_VehicleDisabler[uid] and BFHitEffects_VehicleDisabler[uid].hotTeam
+            -- 对于disabler和damager做一个判断，来确定真正的attacker
+            local disabler = BFHitEffects_VehicleDisabler[uid] and BFHitEffects_VehicleDisabler[uid].disabler
+            local damager = BFHitEffects_VehicleDamager[uid] and BFHitEffects_VehicleDamager[uid].damager
+            local attacker = nil
+            -- disabler和attacker，谁在此时有确定的摧毁得分，谁就是attacker
+            if disabler and BFHitEffects_ScoredDestruction[disabler.id] and BFHitEffects_ScoredDestruction[disabler.id].destScore > 0 then
+                attacker = disabler
+            elseif damager and BFHitEffects_ScoredDestruction[damager.id] and BFHitEffects_ScoredDestruction[damager.id].destScore > 0 then
+                attacker = damager
+            end
             -- hotTeam从VehicleDestruction中获取，与游戏中载具被摧毁时的hotTeam判定一致
             local hotTeam = BFHitEffects_VehicleDestruction[uid].hotTeam or TeamId.TeamNeutral
-            if attacker and not BFHitEffects_IsBot(attacker)
-                and hotTeam ~= TeamId.TeamNeutral
-                and attacker.teamId ~= hotTeam then
-                NetEvents:SendTo('BFHitEffects_VehicleDestroyed', attacker, destruction.vehiclename)
-                local snapshot = {
-                    uid = uid,
-                    attacker = attacker,
-                    damage = BFHitEffects_VehicleHealthBuffer[uid],
-                    damageNum = BFHitEffects_VehicleHealthBuffer[uid],
-                    healthBefore = BFHitEffects_VehicleHealthBuffer[uid],
-                    healthAfter = 0,
-                    vehicleTeam = hotTeam,
-                    hotTeam = hotTeam,
-                    vehiclename = destruction.vehiclename,
-                    weaponName = "DESTROYED",
-                    disabledThreshold = destruction.disabledThreshold,
-                    -- 燃烧起火的伤害，不作为重击样式发送
-                    isHeavyHit = false,
-                }
-                BFHitEffects_SendVehicleDamage(snapshot, 'vdest_common')
+            if attacker and hotTeam ~= TeamId.TeamNeutral and attacker.teamId ~= hotTeam then
+                if not BFHitEffects_IsBot(attacker) then
+                    NetEvents:SendTo('BFHitEffects_VehicleDestroyed', attacker, destruction.vehiclename)
+                    local healthBefore = BFHitEffects_VehicleHealthBuffer[uid] or 1
+                    local snapshot = {
+                        uid = uid,
+                        attacker = attacker,
+                        damage = healthBefore,
+                        damageNum = healthBefore,
+                        healthBefore = healthBefore,
+                        healthAfter = 0,
+                        vehicleTeam = hotTeam,
+                        hotTeam = hotTeam,
+                        vehiclename = destruction.vehiclename,
+                        weaponName = "DESTROYED",
+                        disabledThreshold = destruction.disabledThreshold,
+                        -- 燃烧起火的伤害，不作为重击样式发送
+                        isHeavyHit = false,
+                    }
+                    BFHitEffects_SendVehicleDamage(snapshot, 'vdest_common')
+                end
+                -- 判断条件已经排除空值，此处不用再兜底（而且也不应初始化为0）
+                BFHitEffects_ScoredDestruction[attacker.id].destScore = BFHitEffects_ScoredDestruction[attacker.id].destScore - 1
             end
             -- 判断完成，清除该载具相关的记录
             BFHitEffects_VehicleDestruction[uid] = nil
+            BFHitEffects_VehicleDamager[uid] = nil
             BFHitEffects_VehicleDisabler[uid] = nil
             BFHitEffects_VehicleHealthBuffer[uid] = nil
             BFHitEffects_VehicleTempTeam[uid] = nil
             BFHitEffects_VehicleNameInfo[uid] = nil
             BFHitEffects_DisabledThresholdInfo[uid] = nil
+            BFHitEffects_PendingVehicleDisableHit[uid] = nil
+            BFHitEffects_VehicleDisablement[uid] = nil
             BFHitEffects_PendingVehicleHitFeedback[uid] = nil
         end
-
     end
+    -- 等满5帧，BFHitEffects_ScoredDestruction自动清零（如果5帧内累计多次摧毁得分，则5帧后清除计算从最后依次开始计）
+    for destroyerId, scoredDestruction in pairs(BFHitEffects_ScoredDestruction) do
+        scoredDestruction.waitingFrames = (scoredDestruction.waitingFrames or 0) + 1
+        if scoredDestruction.waitingFrames >= 5 then
+            BFHitEffects_ScoredDestruction[destroyerId].destScore = 0
+            BFHitEffects_ScoredDestruction[destroyerId].waitingFrames = 0
+        end
+    end
+
 end)

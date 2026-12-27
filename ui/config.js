@@ -21,8 +21,10 @@ export default {
     markerHitHead: "./assets/images/marker_hit_head_alt.png", // 爆头击中
     markerKillCommon: "./assets/images/marker_kill_common.png", // 普通击杀
     markerKillCommon_Disabled: "./assets/images/marker_kill_common_disabled.png", // 普通击杀_瘫痪
+    markerKillCommon_Alt_Disabled: "./assets/images/marker_kill_common_alt_disabled.png", // 普通击杀_重击_瘫痪
     markerKillHead: "./assets/images/marker_kill_head.png", // 爆头击杀
     markerKillHead_Disabled: "./assets/images/marker_kill_head_disabled.png", // 爆头击杀_瘫痪
+    markerKillHead_Alt_Disabled: "./assets/images/marker_kill_head_alt_disabled.png", // 爆头击杀_重击_瘫痪
     markerVHitCommon: "./assets/images/marker_vhit_common.png", // 普通载具命中
     markerVHitCommon_Alt: "./assets/images/marker_vhit_common_alt.png", // 普通载具命中_重击
     markerVHitCommon_Disabled: "./assets/images/marker_vhit_common_disabled.png", // 普通载具命中_瘫痪
