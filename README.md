@@ -1,4 +1,5 @@
 
+
 # BFHitEffects_Enhanced
 
 BFHitEffects_Enhanced is a Venice Unleashed server mod for Battlefield 3. It provides visual and audio feedback for kills, hits, and vehicle combat. Players can adjust the main options in-game, while server administrators can customize images, sounds, and display styles.
@@ -26,6 +27,12 @@ BFHitEffects_Enhanced adds hit markers, per-target damage and health displays, k
 - **Resource configuration:** Server administrators can replace icons, hit markers, fonts, and sounds, and edit tag appearance and feedback styles.
 
 ## Changelog
+
+### v1.3.3
+
+- **Improved:** Added more variety to vehicle-destruction sounds.
+- **Improved:** Made vehicle heavy-hit sounds slightly more noticeable.
+- **Improved:** Refined disabled-vehicle detection when multiple damage events occur in rapid succession and disable a vehicle.
 
 ### v1.3.2
 
@@ -168,6 +175,10 @@ BFHitEffects_Enhanced 为《战地 3》提供命中标记、目标伤害与血�
 
 ## 更新日志
 
+### v1.3.3
+- **改进：** 载具摧毁音效更为多样化
+- **改进：** 载具重击音效略增加存在感
+- **改进：** 对于极短时间连续多次伤害导致载具瘫痪的判断进行优化
 
 ### v1.3.2
 - **新功能：** 可在游戏内设置中调整击杀图标显示间隔（默认：125 毫秒）

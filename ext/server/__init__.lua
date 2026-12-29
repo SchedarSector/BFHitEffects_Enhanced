@@ -552,18 +552,24 @@ local function BFHitEffects_HandleVehicleDamageFeedback(snapshot)
     -- 待确认的疑似摧毁，作为PendingVehicleHitFeedback等待Engine:Update。
     if snapshot.healthAfter <= 0 then
         snapshot.waitFrames = 0
-        -- 这里可以直接顶掉之前的PendingVehicleHitFeedback，因为相对更靠后的伤害源一定是摧毁伤害，但是瘫痪不同，需要处理所有伤害源
+        -- 这里可以直接顶掉之前的PendingVehicleHitFeedback，因为相对更靠后的伤害源一定是摧毁伤害
         BFHitEffects_PendingVehicleHitFeedback[uid] = snapshot
         -- 如果疑似摧毁，则不再进行后续疑似瘫痪的延迟判断
         return
     end
     
-    -- 疑似瘫痪，作为PendingVehicleDisaleHit等待Engine:Update判断是否为disabler
-    -- isDisabledShot此前在damage事件中计算过，对应刚好低于瘫痪阈值的一次攻击，但是未覆盖低于阈值维修后再瘫痪的情况
-    if snapshot.healthAfter < snapshot.disabledThreshold then
+    -- 疑似瘫痪，作为PendingVehicleDisableHit等待Engine:Update判断是否为disabler
+    -- 如果在瘫痪阈值以上直接一击摧毁，则直接进入延迟摧毁判断，不会进入延迟的瘫痪判断，所以之前已经计算isDisabledShot兜底瘫痪反馈
+    -- 设备类不涉及（瘫痪阈值为0或1）
+    if snapshot.disabledThreshold > 1 and snapshot.healthAfter < snapshot.disabledThreshold then
         snapshot.waitFrames = 0
-        BFHitEffects_PendingVehicleDisableHit[uid] = snapshot
-        -- 记录最后一个低于瘫痪血量时伤害载具的敌对玩家，用于后续判断是否为destroyer
+        -- 上面的摧毁伤害一定是使用最后一击，但是瘫痪伤害一般使用判断区间（最长3帧）的第一击，而不是直接顶掉现有记录
+        -- isDisabledShot对应刚好打到瘫痪阈值以内的一次攻击，立刻更新记录，应对3帧内灭火器修复再瘫痪的极端情况
+        -- 注意：isDisabledShot此时可能未覆盖低于阈值维修后再瘫痪的情况，因此需在后续的延迟判断中进行补全disabler的判断
+        if not BFHitEffects_PendingVehicleDisableHit[uid] or snapshot.isDisabledShot then
+            BFHitEffects_PendingVehicleDisableHit[uid] = snapshot
+        end
+        -- 记录最后一个低于瘫痪血量时伤害载具的敌对玩家，用于后续判断是否为得分的摧毁者
         if snapshot.attacker.teamId ~= snapshot.hotTeam then
             BFHitEffects_VehicleDamager[uid] = { damager = snapshot.attacker, hotTeam = snapshot.hotTeam }
         end
@@ -571,13 +577,10 @@ local function BFHitEffects_HandleVehicleDamageFeedback(snapshot)
         return
     end
 
-    -- 非疑似摧毁，人类attacker，且对敌人乘坐载具伤害或者HotTeam敌对载具瘫痪，立刻发送伤害叉号与数字
+    -- 非疑似摧毁、非疑似瘫痪，且人类attacker，立刻发送伤害叉号与数字
     if (not BFHitEffects_IsBot(attacker)
             and snapshot.vehicleTeam ~= TeamId.TeamNeutral
             and attacker.teamId ~= snapshot.vehicleTeam) then
-        -- or (snapshot.hotTeam ~= TeamId.TeamNeutral
-        --     and attacker.teamId ~= snapshot.hotTeam
-        --     and snapshot.isDisabledShot) then
         BFHitEffects_SendVehicleDamage(snapshot, 'vhit_common')
         return
     end
@@ -649,7 +652,8 @@ Events:Subscribe('Vehicle:Damage', function(vehicle, damage, info)
     end
     -- 将载具血量首次跌破瘫痪阈值、但尚未摧毁载具的这次命中识别为 DisabledShot
     -- 这里只用于发送叉号反馈，不用于disabler判断
-    local isDisabledShot = disabledThreshold > 0 and healthBefore >= disabledThreshold and vehicleHealth < disabledThreshold
+    -- 0和1的disabledThreshold是设备类，不会触发瘫痪得分，因此不发送瘫痪反馈
+    local isDisabledShot = disabledThreshold > 1 and healthBefore >= disabledThreshold and vehicleHealth < disabledThreshold
 
     local snapshot = {
         uid = uid,
@@ -867,6 +871,7 @@ Events:Subscribe('Engine:Update', function()
             end
         end
     end
+    -- 瘫痪的event比damage来得快，所以等待时间多2帧，尽量覆盖可能的造成瘫痪伤害
     -- 等满5帧，如果没有主动伤害来消耗掉VehicleDisablement记录（比如自行碰撞导致瘫痪），则清除该记录
     for uid, disablement in pairs(BFHitEffects_VehicleDisablement) do
         disablement.waitFrames = (disablement.waitFrames or 0) + 1
@@ -874,6 +879,7 @@ Events:Subscribe('Engine:Update', function()
             BFHitEffects_VehicleDisablement[uid] = nil
         end
     end
+    -- 瘫痪的得分比damage来得快，所以等待时间多2帧，尽量覆盖可能的造成瘫痪伤害
     -- 等满5帧，BFHitEffects_ScoredDisablement自动清零（可能短期累计多个瘫痪得分，5帧从最后一个开始计）
     for disablerId, scoredDisablement in pairs(BFHitEffects_ScoredDisablement) do
         scoredDisablement.waitingFrames = (scoredDisablement.waitingFrames or 0) + 1

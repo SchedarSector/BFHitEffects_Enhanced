@@ -843,7 +843,7 @@ window.BFHitEffects_ShowHitFeedback = function(type, dispersionAngle = 0, damage
 
 // 载具命中/摧毁专用晃动；步兵反馈不调用此动画，避免共享晃动状态。
 function animateVehicleHitFeedbackShake(legs, damage) {
-    const maxOffset = window.innerHeight * 0.005 * Math.min(Number(damage) / 1000, 1) ;
+    const maxOffset = window.innerHeight * 0.0075 * Math.min(Number(damage) / 1000, 1) ;
     const randomOffset = (distance) => {
         const angle = Math.random() * Math.PI * 2;
         return {
